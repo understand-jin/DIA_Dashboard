@@ -6,16 +6,82 @@ from pathlib import Path
 import plotly.express as px
 import plotly.graph_objects as go
 
-st.set_page_config(page_title="DIA Dashboard - Supply Risk", layout="wide")
-st.title("⚠️ Supply Risk Analysis")
+from daynight_theme import inject_theme, page_header, sidebar_branding, sidebar_nav_section, section_header
+
+st.set_page_config(page_title="DIA Dashboard - Supply Risk", layout="wide", page_icon="⚠️")
+inject_theme()
+sidebar_branding("DIA Dashboard", "v2.0")
+sidebar_nav_section("Navigation")
+
+page_header("⚠️ Supply Risk Analysis", "재고일수 기반의 수급 리스크를 시각화하고 모니터링합니다")
+
+# -----------------------------
+# 🎨 너비 확장 CSS
+# -----------------------------
+st.markdown("""
+    <style>
+    .block-container {
+        padding-top: 1rem !important;
+        padding-bottom: 0rem !important;
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        max-width: 97% !important;
+    }
+    [data-testid="stHorizontalBlock"] {
+        gap: 1rem !important;
+    }
+
+    /* 커스텀 HTML 표 디자인 (Minimalist Crystal Re-refined) */
+    .custom-table-container {
+        width: 100%;
+        overflow-x: auto;
+        margin-top: 15px;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #f1f5f9;
+        background: #ffffff;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+    }
+    .custom-report-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: 'Inter', -apple-system, sans-serif;
+        font-size: 11px;
+    }
+    .custom-report-table th {
+        background-color: #f8fafc;
+        color: #64748b;
+        font-weight: 600;
+        text-align: left;
+        padding: 10px 10px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+    .custom-report-table td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #f8fafc;
+        color: #334155;
+        height: 32px; /* 행 높이 통일 */
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 200px;
+    }
+    .custom-report-table tr:hover {
+        background-color: #f1f5f9 !important;
+    }
+    .custom-report-table tr:last-child td {
+        border-bottom: none;
+    }
+    </style>
+""", unsafe_allow_html=True)
 
 # -----------------------------
 # 날짜 및 시간대 선택 UI
 # -----------------------------
-st.divider()
-with st.container(border=True):
-    st.subheader("📅 데이터 조회 조건 선택")
+section_header("📅 데이터 조회 조건 선택", "날짜와 시간대를 선택하면 해당 재고 리스크 데이터를 표시합니다")
 
+with st.container(border=True):
     col1, col2 = st.columns([3, 1])
 
     with col1:
@@ -93,8 +159,9 @@ else:
         # ----------------------------------------------------
         # 리스크 섹션 표시용 헬퍼 함수 (시각화 함수 테이블)
         # ----------------------------------------------------
-        def display_risk_section(base_df, title, key_suffix, is_60d=False, custom_metric_label=None, show_treemap=False):
-            with st.container(border=True):
+        def display_risk_section(base_df, title, key_suffix, is_60d=False, custom_metric_label=None, show_treemap=False, container=None):
+            ctx = container if container is not None else st
+            with ctx.container(border=True):
                 st.subheader(title)
 
                 if base_df.empty:
@@ -106,17 +173,17 @@ else:
                 
                 with f_col1:
                     mat_types = ["전체"] + sorted(base_df["자재 유형"].dropna().unique().tolist()) if "자재 유형" in base_df.columns else ["전체"]
-                    sel_mat_type = st.selectbox("📦 자재 유형", mat_types, key=f"mat_{key_suffix}")
+                    sel_mat_type = st.selectbox("자재 유형", mat_types, key=f"mat_{key_suffix}")
                 
                 with f_col2:
                     if "플랜트" in base_df.columns:
                         base_df["플랜트"] = base_df["플랜트"].astype(str)
-                    sel_plant_label = st.selectbox("🏭 플랜트", ["전체", "향남 (1210)", "오송 (1230)"], key=f"plant_{key_suffix}")
+                    sel_plant_label = st.selectbox("플랜트", ["전체", "향남 (1210)", "오송 (1230)"], key=f"plant_{key_suffix}")
                     sel_plant_val = "1210" if "향남" in sel_plant_label else ("1230" if "오송" in sel_plant_label else None)
                 
                 with f_col3:
                     biz_list = ["전체"] + sorted(base_df["사업부"].dropna().unique().tolist()) if "사업부" in base_df.columns else ["전체"]
-                    sel_biz = st.selectbox("🏢 사업부", biz_list, key=f"biz_{key_suffix}")
+                    sel_biz = st.selectbox("사업부", biz_list, key=f"biz_{key_suffix}")
                 
                 with f_col4:
                     search_query = st.text_input("🔍 자재명/코드 검색", "", key=f"search_{key_suffix}")
@@ -175,10 +242,22 @@ else:
                     st.info("조건에 해당하는 데이터가 없습니다.")
                     return
 
-                # 초기 display_df 생성 (정렬 및 컬럼 순서)
+                # 초기 display_df 생성 (정렬 및 컬럼 순서 최적화 - 이름 단축)
                 display_df = filtered_df.sort_values("재고일수", ascending=True).reset_index(drop=True)
-                target_order = ["상태", "자재", "자재명", "자재 유형", "플랜트", "사업부", "재고일수", "min", "max", "당월출하", "3개월 평균출하", "전월출하", "전전월출하", "주문가능량(이동포함)"]
-                display_df = display_df[[c for c in target_order if c in display_df.columns] + [c for c in display_df.columns if c not in target_order]].fillna("")
+                
+                # 표시용 이름 단축 (가로 너비 확보)
+                # 표시용 이름 단축 (가로 너비 확보)
+                disp_rename_map = {
+                    "자재 유형": "유형",
+                    "3개월 평균출하": "3개월평균",
+                    "주문가능량(이동포함)": "주문가능",
+                    "전전월출하": "전전월"
+                }
+                display_df = display_df.rename(columns=disp_rename_map)
+                
+                # '내역' 컬럼 제외 (요청사항)
+                target_order = ["상태", "자재", "자재명", "유형", "플랜트", "사업부", "재고일수", "min", "max", "당월출하", "3개월평균", "전월출하", "전전월", "주문가능"]
+                display_df = display_df[[c for c in target_order if c in display_df.columns]].fillna("")
 
                 # 레이아웃 분할 (트리맵 표시 여부에 따라)
                 if show_treemap:
@@ -214,10 +293,10 @@ else:
                     # None 값 빈 문자열로 변환 (화면 표시용)
                     table_display_df = table_display_df.fillna("")
 
-                    # 스타일링 재적용
-                    styled_df = table_display_df.style.map(lambda v: "background-color: #FFCDD2; color: black; border: 1px solid black" if v == "부족" else
-                                                     ("background-color: #C8E6C9; color: black; border: 1px solid black" if v == "적정" else
-                                                      ("background-color: #BBDEFB; color: black; border: 1px solid black" if v == "과잉" else "")), subset=["상태"])
+                    # 스타일링 재적용 - 상태별 배경색 강조 (요청대로 테두리 제거)
+                    styled_df = table_display_df.style.map(lambda v: "background-color: #FFCDD2; color: black;" if v == "부족" else
+                                                     ("background-color: #C8E6C9; color: black;" if v == "적정" else
+                                                      ("background-color: #BBDEFB; color: black;" if v == "과잉" else "")), subset=["상태"])
                     
                     static_gray_cols = [c for c in ["자재", "자재명", "자재 유형", "플랜트", "사업부"] if c in table_display_df.columns]
                     if static_gray_cols:
@@ -227,24 +306,16 @@ else:
                         styled_df = styled_df.set_properties(subset=["재고일수"], **{'background-color': '#FFF9C4'})
                         styled_df = styled_df.map(lambda v: "color: red; font-weight: bold;", subset=["재고일수"])
 
-                    # 전체 Bold 및 글자 크기 조정
-                    styled_df = styled_df.set_properties(**{'font-weight': 'bold', 'color': 'black', 'font-size': '16px'})
+                    # 11px 폰트 및 정보 밀도 최적화
+                    styled_df = styled_df.set_properties(**{'font-weight': 'bold', 'font-size': '11px'})
                     
-                    styled_df = styled_df.set_table_styles([
-                        {'selector': 'th', 'props': [
-                            ('border', '2px solid black !important'), 
-                            ('background-color', '#f0f2f6'), 
-                            ('color', 'black !important'), 
-                            ('font-weight', '800 !important'),
-                            ('font-size', '17px !important')
-                        ]},
-                        {'selector': 'td', 'props': [
-                            ('border', '1px solid black !important'),
-                            ('font-size', '16px !important')
-                        ]}
-                    ])
-
-                    st.dataframe(styled_df, use_container_width=True, height=600)
+                    # 렌더링: HTML 표 형식으로 변경 (데이터프레임 그 자체 말고, 정리된 형태)
+                    # 인덱스 숨기기 처리
+                    html_table = styled_df.hide(axis="index").to_html()
+                    # 클래스 주입하여 커스텀 스타일 적용
+                    html_table = html_table.replace('<table', '<table class="custom-report-table"')
+                    
+                    st.markdown(f'<div class="custom-table-container">{html_table}</div>', unsafe_allow_html=True)
 
                     # 다운로드
                     csv = table_display_df.to_csv(index=False).encode("utf-8-sig")
@@ -280,7 +351,7 @@ else:
                             "부족": "#f44336", "주의": "#ff9800", "적정": "#4caf50", "과잉": "#2196f3"
                         }
                         
-                        size_col = "3개월 평균출하" if "3개월 평균출하" in plot_df.columns else "당월출하"
+                        size_col = "3개월평균" if "3개월평균" in plot_df.columns else "당월출하"
                         if size_col in plot_df.columns:
                             plot_df["size_val"] = pd.to_numeric(plot_df[size_col], errors="coerce").fillna(0).apply(lambda x: max(x, 1))
                         else:
@@ -294,7 +365,7 @@ else:
                             values="size_val",
                             color="상태",
                             color_discrete_map=color_map,
-                            custom_data=["자재", "자재명", "status_display", "재고일수", "전월출하", "3개월 평균출하"]
+                            custom_data=["자재", "자재명", "status_display", "재고일수", "전월출하", "3개월평균"]
                         )
                         
                         fig.update_traces(
@@ -313,15 +384,15 @@ else:
                         st.plotly_chart(fig, use_container_width=True)
 
         # ── 실제 섹션 렌더링 ──
+        col_30, col_60 = st.columns(2, gap="medium")
+
         # (1) 30일 미만
         base_30 = doi_df[doi_df["재고일수"] < 30].copy()
-        display_risk_section(base_30, "🚨 재고일수 30일 미만 현황", "risk30")
-
-        st.write("") # 간격
+        display_risk_section(base_30, "🚨 재고일수 30일 미만 현황", "risk30", container=col_30)
 
         # (2) 30-60일 모니터링
         base_60 = doi_df[(doi_df["재고일수"] >= 30) & (doi_df["재고일수"] < 60)].copy()
-        display_risk_section(base_60, "⚠️ 재고일수 30일 이상 60일 미만 현황", "risk60", is_60d=True)
+        display_risk_section(base_60, "⚠️ 재고일수 30일 이상 60일 미만 현황", "risk60", is_60d=True, container=col_60)
 
         st.divider()
 

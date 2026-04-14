@@ -3,8 +3,14 @@ import streamlit as st
 import pandas as pd
 from datetime import datetime
 
-st.set_page_config(page_title="DIA Dashboard - Table Manager", layout="wide")
-st.title("🗂️ 테이블 관리 (DF 확인)")
+from daynight_theme import inject_theme, page_header, sidebar_branding, sidebar_nav_section, section_header
+
+st.set_page_config(page_title="DIA Dashboard - Table Manager", layout="wide", page_icon="📋")
+inject_theme()
+sidebar_branding("DIA Dashboard", "v2.0")
+sidebar_nav_section("Navigation")
+
+page_header("📋 Table Manager", "업로드된 데이터를 조회하고 분석합니다")
 
 # -----------------------------
 # 1. 데이터 존재 여부 확인
@@ -18,8 +24,7 @@ if not all_data:
 # -----------------------------
 # 2. 날짜 및 시간대 선택 UI (캘린더 위젯)
 # -----------------------------
-st.divider()
-st.subheader("📅 데이터 조회 조건 선택")
+section_header("📅 데이터 조회 조건 선택", "날짜와 시간대를 선택하면 해당 기간의 데이터를 확인합니다")
 
 col1, col2 = st.columns([3, 1])
 
@@ -100,8 +105,7 @@ df = period_files[selected_file]
 # -----------------------------
 # 5. 데이터 요약 (Metric)
 # -----------------------------
-st.divider()
-st.subheader(f"📊 {target_year} {target_month} {target_day} {target_period} - {selected_file}")
+section_header(f"📊 {target_year} {target_month} {target_day} {target_period}", selected_file)
 c1, c2, c3 = st.columns(3)
 c1.metric("Rows", f"{len(df):,}")
 c2.metric("Cols", f"{df.shape[1]:,}")
@@ -110,6 +114,7 @@ c3.metric("Missing(%)", f"{(df.isna().mean().mean() * 100):.1f}%")
 # -----------------------------
 # 6. 검색 및 테이블 표시
 # -----------------------------
+section_header("📄 데이터 상세")
 search = st.text_input(f"🔍 빠른 검색 (행 필터링)")
 view = df
 if search:

@@ -11,14 +11,19 @@ from utils import (
     parse_html_tables,
     read_excel_with_smart_header
 )
+from daynight_theme import inject_theme, page_header, sidebar_branding, sidebar_nav_section, section_header
 
-st.set_page_config(page_title="S&OP System - Data Upload", layout="wide")
-st.title("📥 Data Upload")
+st.set_page_config(page_title="DIA Dashboard - Data Upload", layout="wide", page_icon="📥")
+inject_theme()
+sidebar_branding("DIA Dashboard", "v2.0")
+sidebar_nav_section("Navigation")
+
+page_header("📥 Data Upload", "기준정보 및 일별 데이터를 업로드하고 관리합니다")
 
 # ============================================================
 # 섹션 1: Master 및 기준정보 업로드
 # ============================================================
-st.subheader("📂 기준정보 업로드")
+section_header("📂 기준정보 업로드", "매출A군 리스트, 적정재고기준 등 기준 데이터를 등록합니다")
 
 tab1, tab2 = st.tabs(["매출A군 리스트 (분기별)", "적정재고기준 (월별)"])
 
@@ -116,7 +121,7 @@ st.divider()
 # ============================================================
 # 섹션 2: 일반 데이터 업로드 (날짜 / 시간대별 세션 저장)
 # ============================================================
-st.subheader("📥 일반 데이터 업로드")
+section_header("📥 일별 데이터 업로드", "엑셀/CSV 파일을 날짜별로 업로드하여 세션에 저장합니다")
 st.markdown(
     """
 - 엑셀/CSV 파일을 업로드하면 **연도별/월/일/시간대** 폴더에 데이터를 분류하여 세션에 저장합니다.
